@@ -5,7 +5,6 @@
 \i src/data/sessions.sql
 \i src/data/seats.sql
 \i src/data/viewers.sql
-\i src/data/bookings.sql
 \i src/data/ticket_purchases.sql
 \i src/data/tickets.sql
 \i src/data/reviews.sql

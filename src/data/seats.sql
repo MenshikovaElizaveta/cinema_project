@@ -1,4 +1,4 @@
-INSERT INTO seats (seat_id, hall_id, row_number, seat_number) VALUES
+INSERT INTO cinema.seats (seat_id, hall_id, row_number, seat_number) VALUES
 (1, 1, 1, 1),
 (2, 1, 1, 2),
 (3, 1, 1, 3),
