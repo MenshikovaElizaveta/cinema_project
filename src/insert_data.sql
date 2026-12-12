@@ -1,0 +1,12 @@
+\i src/data/genres.sql
+\i src/data/halls.sql
+\i src/data/movies.sql
+\i src/data/movie_genres.sql
+\i src/data/sessions.sql
+\i src/data/seats.sql
+\i src/data/viewers.sql
+\i src/data/bookings.sql
+\i src/data/ticket_purchases.sql
+\i src/data/tickets.sql
+\i src/data/reviews.sql
+\i src/data/popcorn_menu.sql
