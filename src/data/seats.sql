@@ -562,4 +562,4 @@ INSERT INTO cinema.seats (hall_id, row_number, seat_number) VALUES
 (8, 10, 9),
 (8, 10, 10),
 (8, 10, 11),
-(8, 10, 12),
+(8, 10, 12);
