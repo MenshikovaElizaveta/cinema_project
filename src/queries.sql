@@ -1,78 +1,93 @@
-CREATE OR REPLACE PROCEDURE box_office.check_ticket_sale(
-    p_viewer_id INTEGER,
-    p_session_id INTEGER,
-    p_seat_id INTEGER
+-- 1. Залы со средней заполняемостью выше 90% за последние 7 дней
+WITH session_occupancy AS (
+    SELECT
+        s.session_id,
+        h.hall_number,
+        COUNT(t.ticket_id) * 100.0 / h.capacity AS occupancy
+    FROM box_office.sessions AS s
+    LEFT JOIN box_office.tickets AS t
+        ON t.session_id = s.session_id
+        AND t.status IN ('оплачен', 'использован')
+    JOIN cinema.halls AS h
+        ON h.hall_id = s.hall_id
+    WHERE s.start_date >= CURRENT_DATE - INTERVAL '6 days'
+      AND s.start_date < CURRENT_DATE + INTERVAL '1 day'
+    GROUP BY s.session_id, h.hall_number, h.capacity
 )
-LANGUAGE plpgsql
-AS $$
- 
-DECLARE
-    v_birth_date DATE;
-    v_age_rating VARCHAR(5);
-    v_age INTEGER;
-    v_session_hall_id INTEGER;
-    v_seat_hall_id INTEGER;
-BEGIN
-    SELECT birth_date
-    INTO v_birth_date
-    FROM box_office.viewers
-    WHERE viewer_id = p_viewer_id;
-    
-    IF NOT FOUND THEN
-    RAISE NOTICE 'Зритель не найден';
-    RETURN;
-    END IF;
-
-    v_age := EXTRACT(YEAR FROM AGE(CURRENT_DATE, v_birth_date));
-    
-    SELECT m.age_rating
-    INTO v_age_rating
-    FROM box_office.sessions s
-    JOIN cinema.movies m ON m.movie_id = s.movie_id
-    WHERE s.session_id = p_session_id;
-
-    SELECT s.hall_id, st.hall_id
-    INTO v_session_hall_id, v_seat_hall_id
-    FROM box_office.sessions s
-    JOIN cinema.seats st ON st.seat_id = p_seat_id
-    WHERE s.session_id = p_session_id;
-
-	IF EXISTS (
-	    SELECT 1
-	    FROM box_office.tickets
-	    WHERE viewer_id = p_viewer_id
-	      AND session_id = p_session_id
-	      AND status = 'забронирован'
-	) THEN
-	    RAISE NOTICE 'У зрителя уже есть активная бронь на этот сеанс';
-	    RETURN;
-	END IF;
-
-    
-    IF v_age < regexp_replace(v_age_rating, '\D', '', 'g')::INTEGER THEN
-    RAISE NOTICE 'Продажа запрещена: возрастное ограничение';
-    RETURN;
-    ELSE
-    RAISE NOTICE 'Возраст подходит';
-    END IF;
+SELECT
+    hall_number,
+    ROUND(AVG(occupancy)) AS average_occupancy
+FROM session_occupancy
+GROUP BY hall_number
+HAVING AVG(occupancy) > 90
+ORDER BY hall_number;
 
 
-    IF v_session_hall_id <> v_seat_hall_id THEN
-    RAISE NOTICE 'Место не принадлежит залу данного сеанса';
-    RETURN;
-    END IF;
+-- 2. Фильмы с рейтингом ниже 5, шедшие в прокате больше одного дня
+WITH movie_sessions AS (
+    SELECT
+        movie_id,
+        MIN(start_date) AS first_session,
+        MAX(start_date) AS last_session
+    FROM box_office.sessions
+    GROUP BY movie_id
+),
+movie_ratings AS (
+    SELECT
+        movie_id,
+        AVG(rating) AS avg_rating
+    FROM feedback.reviews
+    GROUP BY movie_id
+)
+SELECT
+    m.title,
+    mr.avg_rating
+FROM cinema.movies AS m
+JOIN movie_sessions AS ms
+    ON ms.movie_id = m.movie_id
+JOIN movie_ratings AS mr
+    ON mr.movie_id = m.movie_id
+WHERE ms.last_session - ms.first_session > 1
+  AND mr.avg_rating < 5
+ORDER BY mr.avg_rating, m.title;
 
-    IF EXISTS (
-    SELECT 1
-    FROM box_office.tickets
-    WHERE session_id = p_session_id
-      AND seat_id = p_seat_id
-    ) THEN
-        RAISE NOTICE 'Место уже занято или забронировано';
-        RETURN;
-    END IF;
 
-    RAISE NOTICE 'Можно продать билет';
+-- 3. Среднее число использованных билетов по дням недели
+WITH daily_visitors AS (
+    SELECT
+        s.start_date,
+        COUNT(t.ticket_id) AS visitors
+    FROM box_office.sessions AS s
+    JOIN box_office.tickets AS t
+        ON t.session_id = s.session_id
+    WHERE t.status = 'использован'
+    GROUP BY s.start_date
+)
+SELECT
+    CASE EXTRACT(DOW FROM start_date)
+        WHEN 0 THEN 'Воскресенье'
+        WHEN 1 THEN 'Понедельник'
+        WHEN 2 THEN 'Вторник'
+        WHEN 3 THEN 'Среда'
+        WHEN 4 THEN 'Четверг'
+        WHEN 5 THEN 'Пятница'
+        WHEN 6 THEN 'Суббота'
+    END AS weekday,
+    ROUND(AVG(visitors)) AS avg_visitors
+FROM daily_visitors
+GROUP BY EXTRACT(DOW FROM start_date)
+ORDER BY EXTRACT(DOW FROM start_date);
 
-    END;
-$$;
+
+-- 4. Десять мест с наибольшим количеством билетов
+SELECT
+    s.seat_id,
+    s.row_number,
+    s.seat_number,
+    COUNT(t.ticket_id) AS booking_count
+FROM cinema.seats AS s
+JOIN box_office.tickets AS t
+    ON t.seat_id = s.seat_id
+GROUP BY s.seat_id, s.row_number, s.seat_number
+ORDER BY booking_count DESC, s.seat_id
+LIMIT 10;
