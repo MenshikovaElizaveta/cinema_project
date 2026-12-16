@@ -1,4 +1,4 @@
-INSERT INTO movie_genres (movie_id, genre_id) VALUES
+INSERT INTO cinema.movie_genres (movie_id, genre_id) VALUES
 (1, 4),
 (1, 9),
 (2, 2),

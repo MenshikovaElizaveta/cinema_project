@@ -1,4 +1,4 @@
-INSERT INTO popcorn_menu (name, category, price) VALUES
+INSERT INTO cafe.popcorn_menu (name, category, price) VALUES
 ('Попкорн солёный S', 'Попкорн', 180.00),
 ('Попкорн солёный M', 'Попкорн', 250.00),
 ('Попкорн солёный L', 'Попкорн', 320.00),

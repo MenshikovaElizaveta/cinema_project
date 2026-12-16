@@ -1,4 +1,4 @@
-INSERT INTO movies (title, duration_minutes, age_rating, premiere_date) VALUES
+INSERT INTO cinema.movies (title, duration_minutes, age_rating, premiere_date) VALUES
 ('Начало', 148, '16+', DATE '2010-07-22'),
 ('Интерстеллар', 169, '12+', DATE '2014-11-06'),
 ('Зелёная миля', 189, '16+', DATE '1999-12-06'),
